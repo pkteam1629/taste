@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영종도 점심 맛집 추천기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        
+        /* 룰렛 애니메이션 스타일 */
+        .roulette-container {
+            overflow: hidden;
+            height: 60px; /* 보여줄 식당 이름 높이 */
+            position: relative;
+            background-color: #fff;
+            border-radius: 0.5rem;
+            border: 2px solid #e5e7eb;
+            margin-bottom: 1rem;
+        }
+
+        .roulette-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            position: absolute;
+            width: 100%;
+            transition: transform 3s cubic-bezier(0.25, 0.1, 0.25, 1);
+        }
+
+        .roulette-item {
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.25rem;
+            font-weight: 500;
+            color: #374151;
+        }
+        
+        /* 결과 카드 애니메이션 */
+        .result-card {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease-out;
+            display: none;
+        }
+        .result-card.show {
+            opacity: 1;
+            transform: translateY(0);
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md mx-4">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">🍽️ 영종도 점심 룰렛</h1>
+        
+        <p class="text-gray-600 text-center mb-6">오늘 점심 뭐 먹지? 카테고리를 선택하고 돌려보세요!</p>
+
+        <!-- 카테고리 선택 -->
+        <div class="mb-6">
+            <label class="block text-gray-700 text-sm font-bold mb-2">카테고리 선택</label>
+            <div class="grid grid-cols-3 gap-2" id="categoryButtons">
+                <button class="category-btn active bg-blue-500 text-white py-2 rounded-lg font-medium transition-colors border border-blue-500 hover:bg-blue-600" data-category="all">전체</button>
+                <button class="category-btn bg-white text-gray-700 py-2 rounded-lg font-medium transition-colors border border-gray-300 hover:bg-gray-50" data-category="korean">한식</button>
+                <button class="category-btn bg-white text-gray-700 py-2 rounded-lg font-medium transition-colors border border-gray-300 hover:bg-gray-50" data-category="western">양식</button>
+                <button class="category-btn bg-white text-gray-700 py-2 rounded-lg font-medium transition-colors border border-gray-300 hover:bg-gray-50" data-category="chinese">중식</button>
+                <button class="category-btn bg-white text-gray-700 py-2 rounded-lg font-medium transition-colors border border-gray-300 hover:bg-gray-50" data-category="japanese">일식</button>
+                <button class="category-btn bg-white text-gray-700 py-2 rounded-lg font-medium transition-colors border border-gray-300 hover:bg-gray-50" data-category="snack">분식/기타</button>
+            </div>
+        </div>
+
+        <!-- 룰렛 영역 -->
+        <div class="roulette-container mb-6" id="rouletteContainer" style="display: none;">
+            <ul class="roulette-list" id="rouletteList">
+                <!-- JavaScript로 아이템 채워짐 -->
+            </ul>
+        </div>
+
+        <!-- 추천 버튼 -->
+        <button id="drawButton" class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-xl shadow-md hover:bg-indigo-700 transition duration-200 transform hover:scale-[1.02] active:scale-95">
+            메뉴 추천받기!
+        </button>
+
+        <!-- 결과 영역 -->
+        <div id="resultArea" class="result-card mt-6 bg-gray-50 p-6 rounded-xl border border-gray-200 text-center">
+            <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-1" id="resultCategory">카테고리</h2>
+            <h3 class="text-2xl font-bold text-gray-900 mb-2" id="resultName">식당 이름</h3>
+            <p class="text-gray-600 mb-4" id="resultMenu">주요 메뉴 / 설명</p>
+            
+            <!-- AI 추천사 영역 추가 -->
+            <div id="aiRecommendation" class="mb-5 p-4 bg-indigo-50 rounded-lg text-sm text-indigo-800 border border-indigo-100 flex items-center justify-center min-h-[80px]">
+                <!-- AI 텍스트가 여기에 표시됩니다 -->
+            </div>
+
+            <div class="flex justify-center gap-2">
+                 <button id="mapSearchBtn" class="bg-green-50 text-green-700 px-4 py-2 rounded-lg font-medium text-sm hover:bg-green-100 transition border border-green-200">
+                    📍 지도 검색
+                </button>
+                 <button id="retryBtn" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-medium text-sm hover:bg-gray-300 transition">
+                    🔄 다시 뽑기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 영종도 식당 데이터 (사용자가 나중에 추가/수정 가능)
+        const restaurants = [
+            // 한식
+            { name: '황해해물칼국수', category: 'korean', categoryName: '한식', menu: '해물칼국수, 산낙지' },
+            { name: '미애네칼국수', category: 'korean', categoryName: '한식', menu: '바지락칼국수, 파전' },
+            { name: '영종도 거해짬뽕순두부', category: 'korean', categoryName: '한식', menu: '적짬뽕순두부, 백짬뽕순두부' },
+            { name: '은행나무집', category: 'korean', categoryName: '한식', menu: '영양굴밥, 생선구이' },
+            { name: '동해막국수', category: 'korean', categoryName: '한식', menu: '수육, 막국수, 메밀전' },
+            { name: '해송쌈밥', category: 'korean', categoryName: '한식', menu: '우렁쌈밥 정식' },
+            
+            // 양식
+            { name: '마시안제빵소', category: 'western', categoryName: '양식/베이커리', menu: '다양한 베이커리, 브런치' },
+            { name: '바다앞테이블', category: 'western', categoryName: '양식', menu: '파스타, 피자, 스테이크' },
+            { name: '뚜띠쿠치나 영종하늘도시점', category: 'western', categoryName: '양식', menu: '화덕피자, 파스타' },
+            { name: '그릴드키친', category: 'western', categoryName: '양식', menu: '수제버거, 샌드위치' },
+            
+            // 중식
+            { name: '진짬뽕 영종점', category: 'chinese', categoryName: '중식', menu: '진짬뽕, 짜장면, 탕수육' },
+            { name: '양자강', category: 'chinese', categoryName: '중식', menu: '왕갈비짬뽕, 간짜장' },
+            { name: '홍성방', category: 'chinese', categoryName: '중식', menu: '코스요리, 짬뽕' },
+            
+            // 일식
+            { name: '구읍뱃터 어시장', category: 'japanese', categoryName: '일식/해산물', menu: '각종 활어회, 해산물 세트' },
+            { name: '하늘초밥', category: 'japanese', categoryName: '일식', menu: '모둠초밥, 우동' },
+            { name: '카츠오모이 영종점', category: 'japanese', categoryName: '일식', menu: '프리미엄 돈카츠' },
+            
+            // 분식/기타
+            { name: '청년다방 영종하늘도시점', category: 'snack', categoryName: '분식', menu: '차돌떡볶이, 버터갈릭 감자튀김' },
+            { name: '바르다김선생', category: 'snack', categoryName: '분식', menu: '바른김밥, 갈비만두' },
+            { name: '마시랑카페', category: 'snack', categoryName: '카페', menu: '커피, 디저트 (간단한 요기)' }
+        ];
+
+        let currentCategory = 'all';
+        let isAnimating = false;
+
+        // UI 요소
+        const categoryButtons = document.querySelectorAll('.category-btn');
+        const drawButton = document.getElementById('drawButton');
+        const resultArea = document.getElementById('resultArea');
+        const resultCategory = document.getElementById('resultCategory');
+        const resultName = document.getElementById('resultName');
+        const resultMenu = document.getElementById('resultMenu');
+        const mapSearchBtn = document.getElementById('mapSearchBtn');
+        const retryBtn = document.getElementById('retryBtn');
+        
+        const rouletteContainer = document.getElementById('rouletteContainer');
+        const rouletteList = document.getElementById('rouletteList');
+
+        // 카테고리 버튼 클릭 이벤트
+        categoryButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                if(isAnimating) return; // 애니메이션 중에는 카테고리 변경 불가
+
+                // 버튼 스타일 초기화
+                categoryButtons.forEach(btn => {
+                    btn.classList.remove('active', 'bg-blue-500', 'text-white', 'border-blue-500', 'hover:bg-blue-600');
+                    btn.classList.add('bg-white', 'text-gray-700', 'border-gray-300', 'hover:bg-gray-50');
+                });
+
+                // 선택된 버튼 스타일 적용
+                button.classList.remove('bg-white', 'text-gray-700', 'border-gray-300', 'hover:bg-gray-50');
+                button.classList.add('active', 'bg-blue-500', 'text-white', 'border-blue-500', 'hover:bg-blue-600');
+
+                currentCategory = button.getAttribute('data-category');
+                
+                // 결과 영역 숨기기
+                resultArea.classList.remove('show');
+                rouletteContainer.style.display = 'none';
+            });
+        });
+
+        // 선택된 카테고리에 맞는 식당 리스트 가져오기
+        function getFilteredRestaurants() {
+            if (currentCategory === 'all') {
+                return restaurants;
+            }
+            return restaurants.filter(restaurant => restaurant.category === currentCategory);
+        }
+
+        // 배열 섞기 함수 (Fisher-Yates Shuffle)
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 룰렛 돌리기
+        function startRoulette() {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            const filteredList = getFilteredRestaurants();
+            
+            if (filteredList.length === 0) {
+                alert('해당 카테고리에 식당이 없습니다. 데이터를 추가해주세요.');
+                isAnimating = false;
+                return;
+            }
+
+            // 결과 영역 숨기고 룰렛 표시
+            resultArea.classList.remove('show');
+            rouletteContainer.style.display = 'block';
+            drawButton.disabled = true;
+            drawButton.innerHTML = '<span class="animate-pulse">고민 중...</span>';
+            drawButton.classList.replace('bg-indigo-600', 'bg-indigo-400');
+
+            // 룰렛 아이템 생성 (섞어서 여러 번 반복)
+            rouletteList.innerHTML = '';
+            rouletteList.style.transition = 'none'; // 초기화시 애니메이션 끄기
+            rouletteList.style.transform = 'translateY(0)';
+            
+            // 시각적 효과를 위해 리스트를 여러 번 복사하여 섞음
+            let displayList = [];
+            for(let i=0; i<5; i++) {
+                displayList = displayList.concat(shuffleArray([...filteredList]));
+            }
+            
+            // 최종 당첨될 식당 (배열의 끝에서 두 번째쯤 위치하도록)
+            const targetRestaurant = filteredList[Math.floor(Math.random() * filteredList.length)];
+            // 배열 끝부분 교체
+            displayList[displayList.length - 2] = targetRestaurant; 
+
+            // DOM에 추가
+            displayList.forEach(restaurant => {
+                const li = document.createElement('li');
+                li.className = 'roulette-item';
+                li.textContent = restaurant.name;
+                rouletteList.appendChild(li);
+            });
+
+            // 강제 리플로우 (트랜지션 초기화 적용을 위해)
+            rouletteList.offsetHeight; 
+
+            // 애니메이션 시작
+            const itemHeight = 60;
+            // 끝에서 두 번째 아이템이 중앙에 오도록 이동 계산
+            const targetIndex = displayList.length - 2; 
+            const translateY = -(targetIndex * itemHeight);
+
+            // 트랜지션 다시 켜고 이동
+            rouletteList.style.transition = 'transform 3s cubic-bezier(0.25, 0.1, 0.25, 1)';
+            rouletteList.style.transform = `translateY(${translateY}px)`;
+
+            // 애니메이션 종료 후 결과 표시
+            setTimeout(() => {
+                showResult(targetRestaurant);
+                isAnimating = false;
+                drawButton.disabled = false;
+                drawButton.textContent = '메뉴 추천받기!';
+                drawButton.classList.replace('bg-indigo-400', 'bg-indigo-600');
+            }, 3000); // 트랜지션 시간과 동일하게 설정
+        }
+
+        // 결과 화면에 표시
+        function showResult(restaurant) {
+            resultCategory.textContent = `[${restaurant.categoryName}]`;
+            resultName.textContent = restaurant.name;
+            resultMenu.textContent = restaurant.menu;
+            
+            rouletteContainer.style.display = 'none';
+            resultArea.classList.add('show');
+
+            // AI 추천사 가져오기 호출
+            fetchAIRecommendation(restaurant);
+
+            // 지도 검색 버튼 이벤트 업데이트 (네이버 지도 검색 링크)
+            mapSearchBtn.onclick = () => {
+                const query = encodeURIComponent(`영종도 ${restaurant.name}`);
+                window.open(`https://map.naver.com/v5/search/${query}`, '_blank');
+            };
+        }
+
+        // 버튼 이벤트 리스너 등록
+        drawButton.addEventListener('click', startRoulette);
+        retryBtn.addEventListener('click', startRoulette);
+
+        // Gemini API를 이용한 AI 맛집 한 줄 추천사 생성
+        async function fetchAIRecommendation(restaurant) {
+            const aiContainer = document.getElementById('aiRecommendation');
+            // 로딩 UI 표시
+            aiContainer.innerHTML = '<span class="animate-pulse text-indigo-500 font-medium flex items-center gap-2"><svg class="animate-spin h-5 w-5 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> AI가 추천사를 작성하고 있어요...</span>';
+
+            // Gemini에게 전달할 프롬프트 구성
+            const prompt = `당신은 영종도 맛집 전문가입니다. 사용자가 오늘 점심으로 영종도의 '${restaurant.name}'(분류: ${restaurant.categoryName}, 대표메뉴: ${restaurant.menu})에 가기로 결정했습니다. 방문 기대감을 한껏 높여줄 수 있는 재치있고 침 고이는 아주 짧은 한 줄 추천사를 50자 이내로 작성해주세요.`;
+            
+            const apiKey = ""; // Canvas 환경에서 자동 주입됩니다.
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+                
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    const text = candidate.content.parts[0].text;
+                    aiContainer.innerHTML = `<div class="text-left w-full"><strong class="block mb-1 text-indigo-600 font-bold">✨ AI 맛집 코멘트</strong><span class="leading-relaxed text-gray-700">${text}</span></div>`;
+                } else {
+                    aiContainer.innerHTML = '<span class="text-gray-500">AI 추천사를 불러오지 못했습니다. 😅</span>';
+                }
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                aiContainer.innerHTML = '<span class="text-red-400">AI 연결에 문제가 발생했습니다. 😅</span>';
+            }
+        }
+
+    </script>
+</body>
+</html>
